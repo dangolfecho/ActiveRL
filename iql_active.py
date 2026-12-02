@@ -192,7 +192,7 @@ def main(args):
     #Load Policy and Uncertainty Model
     offline_experiment = "native" if args.data == "" else args.data
     policy.build_with_env(env)
-    policy.load_model("models/dataset-14-combined-v0_IQL_512.pt")
+    policy.load_model("models/dataset-14-combined-1Mnew-v0_IQL_512.pt")
     #policy.load_model(f"IQL_OFFLINE/{args.env}/{offline_experiment}/final.pt")
     uncertainty_model.load(f"IQL_OFFLINE/{args.env}/{offline_experiment}/uncertainty")
 
