@@ -45,7 +45,7 @@ def main(args):
     seed_everything(args.seed)
 
     #Get Environment and Dataset
-    dataset_name = 'QuadX-Hover-v4/dataset-14-combined-v0'
+    dataset_name = 'QuadX-Hover-v4/dataset-14-combined-1Mnew-v0'
     dataset, env = d3rlpy.datasets.get_minari(dataset_name,
                                               action_space=d3rlpy.ActionSpace.CONTINUOUS,
                                               online = False)
@@ -86,9 +86,17 @@ def main(args):
 
 
     #Setup Uncertainty Model
-    uncertainty_model = UncertaintyModel(state_dim = env.observation_space.shape[0], 
+    #Setup Uncertainty Model
+	#print(state)#ang (vel, pos), lin (vel, pos), action, aux_state
+	#0,1,2   3,4,5,6      7,8,9  ,10,11,12  13,14,15,16  17,18,19,20
+    #print(env.observation_space.shape[0]) - 21
+    #print(type(env.observation_space.shape[0])) - int
+    #trunc state = 3,4,5,6, 10,11,12 - 7x1 - just ang pos and lin_pos
+    select_states = [3, 4, 5, 6, 10, 11, 12]
+    uncertainty_model = UncertaintyModel(state_dim = env.observation_space.shape[0],
                                          action_dim = env.action_space.shape[0],
                                          max_action = env.action_space.high[0],
+                                         state_idx = select_states,
                                          hidden_dim = args.hidden_dim,
                                          lr=args.uncertainty_lr,
                                          num_models=args.num_models,

@@ -33,12 +33,16 @@ class DynamicsModel(nn.Module):
 
 
 class UncertaintyModel(nn.Module):
-	def __init__(self, state_dim: int, action_dim: int, max_action: float, hidden_dim: int = 256, lr: float = 3e-4, num_models: int = 5,
+	def __init__(self, state_dim: int, action_dim: int, max_action: float,
+    state_idx: list, hidden_dim: int = 256, lr: float = 3e-4, num_models: int = 5,
 	 width: int = 2048, depth: int = 5, device = torch.device('cpu')):
 		super(UncertaintyModel, self).__init__()
 		self.state_dim = state_dim
 		self.action_dim = action_dim
 		self.max_action = max_action
+
+        self.state_idx = torch.tensor(state_idx, dtype=torch.long)
+        self.state_idx_np = np.array(state_idx)
 
 		self.hidden_dim = hidden_dim
 		self.lr = lr
@@ -50,17 +54,26 @@ class UncertaintyModel(nn.Module):
 		self.device = device
 
 		#Dynamics Model
-		self.models = [DynamicsModel(state_dim, action_dim, hidden_dim).to(device) for _ in range(num_models)]
+		self.models = [DynamicsModel(len(state_idx), action_dim, hidden_dim).to(device) for _ in range(num_models)]
 		self.optims = [torch.optim.Adam(model.parameters(), lr = lr) for model in self.models]
 
 		#Initialize Dataset Actions
 		self.dataset_actions = None
 
-		
+        self.
+
+    def _proj(self, x):
+        if isinstance(x, np.ndarray):
+            return x[..., self.state_idx_np]
+        return x[..., self.state_idx.to(x.device)]
+
 	def update(self, transition_minibatch: d3rlpy.dataset.TransitionMiniBatch):
 		observations = torch.from_numpy(transition_minibatch.observations).float().to(self.device)
 		actions = torch.from_numpy(transition_minibatch.actions).float().to(self.device)
 		next_observations = torch.from_numpy(transition_minibatch.next_observations).float().to(self.device)
+
+        observations = self._proj(observations)
+        next_observations = self._proj(next_observations)
 
 		model_index = np.random.randint(0, self.num_models)
 		model = self.models[model_index]
@@ -103,6 +116,7 @@ class UncertaintyModel(nn.Module):
 		return actions
 
 	def get_uncertainty(self, state: torch.Tensor, action: torch.Tensor=None):
+        state = self._proj(state)
 		predictions = []
 		with torch.no_grad():
 			for i in range(self.num_models):
@@ -136,6 +150,7 @@ class UncertaintyModel(nn.Module):
 		model_indices = np.random.randint(0, self.num_models, size = num_samples)
 
 		#Repeat the observations for num_samples times
+        state = self._proj(state)
 		state = np.repeat(state[None, :], num_samples, axis = 0)
 		if 'uniform' in policy:
 			actions = np.random.rand(num_samples,self.action_dim)*2*self.max_action - self.max_action
