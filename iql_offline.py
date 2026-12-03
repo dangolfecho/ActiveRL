@@ -87,8 +87,8 @@ def main(args):
 
     #Setup Uncertainty Model
     #Setup Uncertainty Model
-	#print(state)#ang (vel, pos), lin (vel, pos), action, aux_state
-	#0,1,2   3,4,5,6      7,8,9  ,10,11,12  13,14,15,16  17,18,19,20
+    #print(state)#ang (vel, pos), lin (vel, pos), action, aux_state
+    #0,1,2   3,4,5,6      7,8,9  ,10,11,12  13,14,15,16  17,18,19,20
     #print(env.observation_space.shape[0]) - 21
     #print(type(env.observation_space.shape[0])) - int
     #trunc state = 3,4,5,6, 10,11,12 - 7x1 - just ang pos and lin_pos
