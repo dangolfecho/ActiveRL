@@ -277,6 +277,7 @@ class Collector:
         #sim_state = get_sim_state(self.env, state)
         #self.env.sim.set_state(sim_state)
         obs, _ = env.reset()
+        state = obs
         current_unc = float("inf")
 
         #Collect Trajectory
@@ -363,11 +364,13 @@ class Collector:
                 current_batch = self.current_buffer.sample_transition_batch(batch_size = 256 + 128)
                 collection_batch = self.collection_buffer.sample_transition_batch(batch_size = 128)
 
-                mixed_batch = d3rlpy.dataset.TransitionMiniBatch(collection_batch.transitions + current_batch.transitions)
+                mixed_batch =
+                d3rlpy.dataset.TransitionMiniBatch.from_transitions(collection_batch.transitions + current_batch.transitions)
                 self.unc_model.update(mixed_batch)
                 self.n_train += 1
 
             if episode_terminal:
+                self.collection_buffer.clip_episode(terminated)
                 break
         #print("Trajectory_Size", n_collection)
         env.close()
