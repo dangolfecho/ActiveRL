@@ -3,6 +3,7 @@ from tqdm import tqdm
 import PyFlyt.gym_envs
 import gymnasium as gym
 import d3rlpy
+import pybullet as pb
 
 #Model that predicts dynamics epsilon
 class DynamicsModel(nn.Module):
@@ -258,6 +259,18 @@ class Collector:
         start_orn_dict = {"r": state[3], "p": state[4], "y": state[5], "a": state[6]}
         goal_state_dict = {"x": 0.0, "y": 0.0, "z": Z}
         sparse_reward = 0
+
+        R = np.array(pb.getMatrixFromQuaternion(state[3:7])).reshape(3, 3)
+        lin_vel_w = R @ state[7:10]
+        ang_vel_w = R @ state[0:3]
+
+        start_lin_vel_dict = {"vx": lin_vel_w[0],
+                              "vy": lin_vel_w[1],
+                              "vz": lin_vel_w[2],}
+
+        start_ang_vel_dict = {"vx": ang_vel_w[0],
+                              "vy": ang_vel_w[1],
+                              "vz": ang_vel_w[2],}
         
         env = gym.make("PyFlyt/QuadX-Hover-v4",
             active_rl_override=active_rl_override,
@@ -273,6 +286,8 @@ class Collector:
             start_pos_dict=start_pos_dict,
             start_orn_dict=start_orn_dict,
             goal_state_dict=goal_state_dict,
+            start_lin_vel_dict=start_lin_vel_dict,
+            start_ang_vel_dict=start_ang_vel_dict,
         )
         #sim_state = get_sim_state(self.env, state)
         #self.env.sim.set_state(sim_state)

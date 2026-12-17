@@ -172,7 +172,7 @@ def main(args):
     #Setup Uncertainty Model
     #print(state)#ang (vel, pos), lin (vel, pos), action, aux_state
     #0,1,2   3,4,5,6      7,8,9  ,10,11,12  13,14,15,16  17,18,19,20
-    select_states = [3, 4, 5, 6, 10, 11, 12]
+    select_states = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     uncertainty_model = UncertaintyModel(state_dim = env.observation_space.shape[0], 
                                          action_dim = env.action_space.shape[0],
                                          max_action = env.action_space.high[0],
