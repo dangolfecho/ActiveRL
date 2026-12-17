@@ -93,7 +93,7 @@ def main(args):
     #print(env.observation_space.shape[0]) - 21
     #print(type(env.observation_space.shape[0])) - int
     #trunc state = 3,4,5,6, 10,11,12 - 7x1 - just ang pos and lin_pos
-    select_states = [3, 4, 5, 6, 10, 11, 12]
+    select_states = [0, 1, ,2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     uncertainty_model = UncertaintyModel(state_dim = env.observation_space.shape[0],
                                          action_dim = env.action_space.shape[0],
                                          max_action = env.action_space.high[0],

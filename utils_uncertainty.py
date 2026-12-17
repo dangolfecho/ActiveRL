@@ -268,9 +268,9 @@ class Collector:
                               "vy": lin_vel_w[1],
                               "vz": lin_vel_w[2],}
 
-        start_ang_vel_dict = {"vx": ang_vel_w[0],
-                              "vy": ang_vel_w[1],
-                              "vz": ang_vel_w[2],}
+        start_ang_vel_dict = {"wx": ang_vel_w[0],
+                              "wy": ang_vel_w[1],
+                              "wz": ang_vel_w[2],}
         
         env = gym.make("PyFlyt/QuadX-Hover-v4",
             active_rl_override=active_rl_override,
