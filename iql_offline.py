@@ -61,7 +61,8 @@ def main(args):
     '''
 
     #Fix device
-    device = torch.device(f"cuda:{args.device}")
+    #device = torch.device(f"cuda:{args.device}")
+    device = "cuda:0"
 
     #Setup policy and metrics
     #reward_scaler = d3rlpy.preprocessing.ConstantShiftRewardScaler(shift=-1.0)
@@ -70,7 +71,7 @@ def main(args):
                                     batch_size=args.batch_size,
                                     weight_temp=args.weight_temp,
                                     max_weight=args.max_weight,
-                                    expectile=args.expectile,).create()
+                                    expectile=args.expectile,).create(device=device)
                                     #reward_scaler=reward_scaler,
                                     #use_gpu=args.device)
     

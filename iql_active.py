@@ -143,7 +143,8 @@ def main(args):
     #    dataset = reduce_dataset(dataset, target_size=args.active_data_max_size)
 
     #Fix device
-    device = torch.device(f"cuda:{args.device}")
+    #device = torch.device(f"cuda:{args.device}")s
+    device = "cuda:0"
 
     #Setup policy and metrics
     policy = d3rlpy.algos.IQLConfig(actor_learning_rate=args.actor_lr,
