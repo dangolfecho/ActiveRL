@@ -4,47 +4,47 @@ from utils_plotting import plot_states
 #-----------------------------------------------[HELPER FUNCTIONS]-----------------------------------------------#
 
 def dataset_from_episode_list(episodes: list):
-	states = []
-	actions = []
-	rewards = []
-	terminals = []
-	episode_terminals = []
+    states = []
+    actions = []
+    rewards = []
+    terminals = []
+    episode_terminals = []
 
-	for epi in episodes:
-		states.extend(epi.observations)
-		actions.extend(epi.actions)
-		rewards.extend(epi.rewards)
+    for epi in episodes:
+        states.extend(epi.observations)
+        actions.extend(epi.actions)
+        rewards.extend(epi.rewards)
 
-		terminal = np.zeros(epi.observations.shape[0])
-		episode_terminal = np.zeros(epi.observations.shape[0])
-		
-		if epi.terminal:
-			terminal[-1] = 1
-			episode_terminal[-1] = 1
-		else:
-			episode_terminal[-1] = 1
+        terminal = np.zeros(epi.observations.shape[0])
+        episode_terminal = np.zeros(epi.observations.shape[0])
+        
+        if epi.terminal:
+            terminal[-1] = 1
+            episode_terminal[-1] = 1
+        else:
+            episode_terminal[-1] = 1
 
-		terminals.extend(terminal)
-		episode_terminals.extend(episode_terminal)
+        terminals.extend(terminal)
+        episode_terminals.extend(episode_terminal)
 
-	states = np.array(states)
-	actions = np.array(actions)
-	rewards = np.array(rewards)
-	terminals = np.array(terminals)
-	episode_terminals = np.array(episode_terminals)
-	
-	dataset = d3rlpy.dataset.MDPDataset(states, actions, rewards, terminals, episode_terminals)
-	return dataset
+    states = np.array(states)
+    actions = np.array(actions)
+    rewards = np.array(rewards)
+    terminals = np.array(terminals)
+    episode_terminals = np.array(episode_terminals)
+    
+    dataset = d3rlpy.dataset.MDPDataset(states, actions, rewards, terminals, episode_terminals)
+    return dataset
 
 def reduce_dataset(dataset: d3rlpy.dataset.MDPDataset,target_size: int):
-	print("[UTILS] Reducing Dataset...")
-	avg_epi_len = dataset.observations.shape[0] / dataset.size()
-	retain_percentage = (target_size/avg_epi_len)/dataset.size()
-	retain_percentage = min(retain_percentage, 0.9)
+    print("[UTILS] Reducing Dataset...")
+    avg_epi_len = dataset.observations.shape[0] / dataset.size()
+    retain_percentage = (target_size/avg_epi_len)/dataset.size()
+    retain_percentage = min(retain_percentage, 0.9)
 
-	_, retained_episode = train_test_split(dataset.episodes, test_size=retain_percentage)
-	reduced_dataset = dataset_from_episode_list(retained_episode)
-	return reduced_dataset
+    _, retained_episode = train_test_split(dataset.episodes, test_size=retain_percentage)
+    reduced_dataset = dataset_from_episode_list(retained_episode)
+    return reduced_dataset
 
 
 #-----------------------------------------------[POSITION BASED PRUNING]-----------------------------------------------#
