@@ -4,6 +4,7 @@ import PyFlyt.gym_envs
 import gymnasium as gym
 import d3rlpy
 import pybullet as pb
+import json
 
 #Model that predicts dynamics epsilon
 class DynamicsModel(nn.Module):
@@ -239,6 +240,30 @@ class Collector:
         self.pn_noise = config.pn_noise
         self.active_epsilon = config.active_epsilon
 
+    def save_logs(self, prefix):
+        sl, tl = self.selection_log, self.traj_log
+        np.savez_compressed(f"{prefix}_selection.npz",
+        branch=np.array([s["branch"] for s in sl]),
+        cand_unc=np.stack([s["cand_unc"] for s in sl]),
+        sel_states=np.stack([s["sel_states"] for s in sl]),
+        traj_size=np.array([s["traj_size"] for s in sl]))
+
+        np.savez_compressed(f"{prefix}_trajectories.npz",
+                            req_state=np.stack([t["req_state"] for t in tl]),
+                            first_obs=np.stack([t["first_obs"] for t in tl]),
+                            n_steps=np.array([t["n_steps"] for t in tl]),
+                            ret=np.array([t["ret"] for t in tl]),
+                            reason=np.array([t["reason"] for t in tl]),
+                            start_unc=np.array([t["start_unc"] for t in tl]),)
+
+        json.dump(dict(uncertain_actions=self.uncertain_actions,
+                       policy_actions=self.policy_actions,
+                       random_actions=self.random_actions,
+                       n_train=self.n_train,
+                       up_threshold=float(self.up_threshold),
+                       early_stop_threshold=flaot(self.early_stop_threshold)),
+                  open(f"{prefix}_collector.json", "w"), indent=2)
+
     def _collect_trajectory(self, state: np.ndarray, to_collect: int):
         n_collection = 0
         req_state = np.array(state, dtype=np.float32)
@@ -448,6 +473,9 @@ class Collector:
             #print("Number collected", n_collection)
             #print("Yet to be collected", to_collect)
             #Sample Candidate States
+            candidate_states = states[np.random.permutation(states.shape[0])[:self.candidate_size]].to(self.unc_model.device)
+            cand_unc =
+            self.unc_model.get_uncertainty(candidate_states).cpu().numpy()
 
             #ACTIVE: Pick the most uncertain states
             if self.collection_method == 'active':
@@ -457,25 +485,36 @@ class Collector:
                     selected_indices = torch.argsort(uncertainty, descending=True)[:self.selection_size]
                     selected_states = candidate_states[selected_indices]
                     self.trajectory_size = self.config_trajectory_size
+                    branch = 'greedy'
                 else:
                     if np.random.rand() < 0.5:
                         selected_states = candidate_states[:self.selection_size]
                         self.trajectory_size = self.config_trajectory_size
+                        branch = 'dataset_random'
                     else:
                         selected_states = torch.from_numpy(np.stack([(self.env.reset())[0] for _ in range(self.selection_size)])).float()
                         self.trajectory_size = 1000
+                        branch = 'env_reset'
 
             #RANDOM: Pick the first states
             elif self.collection_method == 'random':
                 selected_states = candidate_states[:self.selection_size]
                 self.trajectory_size = self.config_trajectory_size
+                branch = 'random'
 
             #INITIAL: Pick the initial states
             elif self.collection_method == 'initial':
                 selected_states = torch.from_numpy(np.stack([(self.env.reset())[0] for _ in range(self.selection_size)])).float()
+                branch = 'initial'
             else:
                 raise ValueError
-            
+           
+            sel_unc = self.unc_model.get_uncertainty(selected_states.to(self.unc_model.device)).cpu().numpy()
+            self.selection_log.append(dict(branch=branch, cand_unc=cand_unc,
+                                           sel_states=selected_states.cpu().numpy().astype(np.float32),
+                                           sel_unc=sel_unc,
+                                           traj_size=self.trajectory_size))
+
             for i in range(self.selection_size):
                 state = selected_states[i].cpu().numpy()
 

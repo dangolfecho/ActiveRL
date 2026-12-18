@@ -6,6 +6,8 @@ from utils_uncertainty import UncertaintyModel
 from utils_uncertainty import Collector
 from utils_dataset import dataset_from_episode_list
 from tqdm import tqdm
+import json, shutil, subprocess
+import PyFlyt
 
 def parse_args():
     parser = argparse.ArgumentParser()
@@ -200,6 +202,32 @@ def main(args):
     policy.load_model("models/dataset-14-combined-1Mnew-v0_IQL_512.pt")
     #policy.load_model(f"IQL_OFFLINE/{args.env}/{offline_experiment}/final.pt")
     uncertainty_model.load(f"IQL_OFFLINE/{args.env}/{offline_experiment}/uncertainty")
+    
+    analysis_dir = f"{experiment_root}/analysis"
+    setup_directory(analysis_dir)
+
+    def _cmd(cmd, cmwd=None):
+        try:
+            return subprocess.check_output(cmd, cwd=cwd,
+                                           stderr=subprocess.DEVNULL).decode().strip()
+        except Exception:
+            return None
+
+    pyflyt_dir = os.path.dirname(PyFlyt.__file__)
+    json.dump({**vars(args), "dataset": dataset_name, "select_states":
+               select_states, "n_dataset_states": int(active_states.shape[0]),
+               "repo_commit": _cmd(["git", "rev-parse", "HEAD"]),
+               "pyflyt_commit": _cmd(["git", "rev-parse", "HEAD"],
+                                     cwd=pyflyt_dir),
+               "pyflyt_dirty": _cmd(["git", "status", "--porcelain"],
+                                    cwd=pyflyt_dir),
+               "d3rlpy": d3rlpy.__version__, "torch": torch.__version__},
+              open(f"{analysis_dir}/config.json", "w"), indent=2)
+
+    np.save(f"{analysis_dir}/unc_init.npy",
+            uncertainty_model.get_uncertainty_batched(active_states).astype(np.float32))
+    with open(f"{analysis_dir}/epoch_summary.csv", "w") as f:
+        f.write("epoch,dataset_episodes,collected_episodes,unc_fit_loss\n")
 
     #Reset Learning Rate
     #for g in policy.impl._actor_optim.param_groups:
@@ -226,6 +254,20 @@ def main(args):
         #Do Active Collection
         if args.num_samples > 0:
             c_dataset = collector.collect(active_states, dataset)
+            eps = c_dataset.episodes
+            np.savez_compressed(f"{analysis_dir}/collected_{epoch}.npz",
+                                obs=np.concatenate([e.observations for e in
+                                                    eps]),
+                                actions=np.concatenate([e.actions for e in
+                                                        eps]),
+                                rewards=np.concatenate([e.rewards for e in
+                                                        eps]),
+                                ep_len=np.concatenate([len(e.observations) for e in
+                                                        eps]),
+                                ep_terminated=np.concatenate([e.terminated for e in
+                                                        eps]))
+            collector.save_logs(f"{analysis_dir}/epoch_{epoch}")
+
             c_episodes.extend(c_dataset.episodes)
 
             #Plot Total Collection
@@ -277,6 +319,12 @@ def main(args):
         uncertainty_model.fit(replay_buffer,
                                 batch_size=args.batch_size,
                                 n_steps=args.n_steps)
+
+        np.save(f"{analysis_dir}/unc_after_{epoch}.npy",
+                uncertainty_model.get_uncertainty_batched(active_states).astype(np.float32))
+        with open(f"{analysis_dir/unc_after_{epoch}.npy", "a") as f:
+            f.write(f"{epoch}, {len(dataset.episodes)},
+                    {len(c_dataset.episodes)}, {unc_loss}\n")
 
         #Plot Uncertainty
         '''
