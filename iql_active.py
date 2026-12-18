@@ -206,7 +206,7 @@ def main(args):
     analysis_dir = f"{experiment_root}/analysis"
     setup_directory(analysis_dir)
 
-    def _cmd(cmd, cmwd=None):
+    def _cmd(cmd, cwd=None):
         try:
             return subprocess.check_output(cmd, cwd=cwd,
                                            stderr=subprocess.DEVNULL).decode().strip()
@@ -262,9 +262,9 @@ def main(args):
                                                         eps]),
                                 rewards=np.concatenate([e.rewards for e in
                                                         eps]),
-                                ep_len=np.concatenate([len(e.observations) for e in
+                                ep_len=np.array([len(e.observations) for e in
                                                         eps]),
-                                ep_terminated=np.concatenate([e.terminated for e in
+                                ep_terminated=np.array([e.terminated for e in
                                                         eps]))
             collector.save_logs(f"{analysis_dir}/epoch_{epoch}")
 
@@ -316,13 +316,13 @@ def main(args):
         replay_buffer = d3rlpy.dataset.ReplayBuffer(buffer=buffer,
                                                             env=env,
                                                             episodes=dataset.episodes)
-        uncertainty_model.fit(replay_buffer,
+        unc_loss = uncertainty_model.fit(replay_buffer,
                                 batch_size=args.batch_size,
                                 n_steps=args.n_steps)
 
         np.save(f"{analysis_dir}/unc_after_{epoch}.npy",
                 uncertainty_model.get_uncertainty_batched(active_states).astype(np.float32))
-        with open(f"{analysis_dir/unc_after_{epoch}.npy", "a") as f:
+        with open(f"{analysis_dir}/epoch_summary.npy", "a") as f:
             f.write(f"{epoch}, {len(dataset.episodes)},
                     {len(c_dataset.episodes)}, {unc_loss}\n")
 

@@ -223,7 +223,7 @@ class Collector:
 
         #Early Stopping
         self.early_stop = config.es
-        self.early_stop_thershold = 0.0
+        self.early_stop_threshold = 0.0
 
         #Uncertain-Policy Configuration
         self.up_threshold = float("inf")
@@ -246,6 +246,7 @@ class Collector:
         branch=np.array([s["branch"] for s in sl]),
         cand_unc=np.stack([s["cand_unc"] for s in sl]),
         sel_states=np.stack([s["sel_states"] for s in sl]),
+        sel_unc=np.stack([s["sel_unc"] for s in sl]),
         traj_size=np.array([s["traj_size"] for s in sl]))
 
         np.savez_compressed(f"{prefix}_trajectories.npz",
@@ -261,7 +262,7 @@ class Collector:
                        random_actions=self.random_actions,
                        n_train=self.n_train,
                        up_threshold=float(self.up_threshold),
-                       early_stop_threshold=flaot(self.early_stop_threshold)),
+                       early_stop_threshold=float(self.early_stop_threshold)),
                   open(f"{prefix}_collector.json", "w"), indent=2)
 
     def _collect_trajectory(self, state: np.ndarray, to_collect: int):
@@ -324,8 +325,7 @@ class Collector:
         obs, _ = env.reset()
         state = obs
         first_obs = np.array(obs, dtype=np.float32)
-        start_unc =
-        self.unc_model.get_uncertainty(torch.from_numpy(first_obs.reshape(1,
+        start_unc = self.unc_model.get_uncertainty(torch.from_numpy(first_obs.reshape(1,
                                                                           -1)).to(self.unc_model.device)).item()
         current_unc = float("inf")
 
@@ -400,7 +400,7 @@ class Collector:
             #Early Stopping -> CHECK Threshold -> STOP
             if self.early_stop:
                 current_unc = self.unc_model.get_uncertainty(torch.from_numpy(state.reshape(1,-1)).float().to(self.unc_model.device)).item()
-                if current_unc < self.early_stop_thershold:
+                if current_unc < self.early_stop_threshold:
                     print("Early Stop!")
                     episode_terminal = True
                     reason = reason or "early_stop"
@@ -458,9 +458,9 @@ class Collector:
 
         #Set the early stop thresold to 99 percentile
         self.up_threshold = np.percentile(uncertainties, self.up_percentile)
-        self.early_stop_thershold = np.percentile(uncertainties, self.es_percentile)
+        self.early_stop_threshold = np.percentile(uncertainties, self.es_percentile)
 
-        print(f"UPThresh: {self.up_threshold}  ESThresh: {self.early_stop_thershold}")
+        print(f"UPThresh: {self.up_threshold}  ESThresh: {self.early_stop_threshold}")
         
 
         #Collection Counters
@@ -474,8 +474,7 @@ class Collector:
             #print("Yet to be collected", to_collect)
             #Sample Candidate States
             candidate_states = states[np.random.permutation(states.shape[0])[:self.candidate_size]].to(self.unc_model.device)
-            cand_unc =
-            self.unc_model.get_uncertainty(candidate_states).cpu().numpy()
+            cand_unc = self.unc_model.get_uncertainty(candidate_states).cpu().numpy()
 
             #ACTIVE: Pick the most uncertain states
             if self.collection_method == 'active':
