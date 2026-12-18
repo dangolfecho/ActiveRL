@@ -89,14 +89,16 @@ class UncertaintyModel(nn.Module):
         optim.zero_grad()
         loss.backward()
         optim.step()
+        return loss.item()
 
     def fit(self, replay_buffer: d3rlpy.dataset.ReplayBuffer, batch_size = 256, n_steps = int(1e5)):
         #Train the models
+        losses = []
         for i in tqdm(range(n_steps)):
             #Sample a batch
             batch = replay_buffer.sample_transition_batch(batch_size)
-            self.update(batch)
-
+            losses.append(self.update(batch))
+        return float(np.mean(losses))
             # if (i+1)%5000 == 0:
             # print(f"Trained {(i+1)} Updates")
 
@@ -239,6 +241,9 @@ class Collector:
 
     def _collect_trajectory(self, state: np.ndarray, to_collect: int):
         n_collection = 0
+        req_state = np.array(state, dtype=np.float32)
+        ret = 0.0
+        reason = ""
         #print(state)#ang (vel, pos), lin (vel, pos), action, aux_state
         #0,1,2   3,4,5,6      7,8,9  ,10,11,12  13,14,15,16  17,18,19,20
         active_rl_override = True
@@ -293,6 +298,10 @@ class Collector:
         #self.env.sim.set_state(sim_state)
         obs, _ = env.reset()
         state = obs
+        first_obs = np.array(obs, dtype=np.float32)
+        start_unc =
+        self.unc_model.get_uncertainty(torch.from_numpy(first_obs.reshape(1,
+                                                                          -1)).to(self.unc_model.device)).item()
         current_unc = float("inf")
 
         #Collect Trajectory
@@ -344,8 +353,10 @@ class Collector:
                 raise ValueError
             
             next_state, reward, terminated, truncated, _ = env.step(action)
+            ret += float(reward)
             if(terminated or truncated):
                 done = True
+                reason = "terminated" if terminated else "truncated"
                 #print("HI")
                 #print("Terminated: ", terminated)
                 #print("Truncated: ", truncated)
@@ -359,17 +370,20 @@ class Collector:
             #Already collected enough -> STOP
             if to_collect <= 0:
                 episode_terminal = True
+                reason = reason or "budget"
 
             #Early Stopping -> CHECK Threshold -> STOP
             if self.early_stop:
                 current_unc = self.unc_model.get_uncertainty(torch.from_numpy(state.reshape(1,-1)).float().to(self.unc_model.device)).item()
                 if current_unc < self.early_stop_thershold:
                     print("Early Stop!")
-                    episode_terminal = True  
+                    episode_terminal = True
+                    reason = reason or "early_stop"
 
             #Trajectory Limit reached -> STOP
             if n_collection >= self.trajectory_size:
                 episode_terminal = True
+                reason = reason or "traj_limit"
 
             #self.collection_buffer.append(state, action, reward, done, episode_terminal)
             self.collection_buffer.append(state, action, reward)
@@ -388,6 +402,9 @@ class Collector:
                 break
         #print("Trajectory_Size", n_collection)
         env.close()
+        self.traj_log.append(dict(req_state=req_state, first_obs=first_obs,
+                                  n_steps=n_collection, ret=ret, reason=reason,
+                                  start_unc=start_unc))
         return n_collection
 
 
@@ -405,6 +422,9 @@ class Collector:
         self.policy_actions = 0
         self.random_actions = 0
         self.n_train = 0
+
+        self.selection_log = []
+        self.traj_log = []
 
         #REPORT UNCERTAINTY METRIC STATISTICS FOR states
         if current_dataset:
@@ -428,7 +448,6 @@ class Collector:
             #print("Number collected", n_collection)
             #print("Yet to be collected", to_collect)
             #Sample Candidate States
-            candidate_states = states[np.random.permutation(states.shape[0])[:self.candidate_size]].to(self.unc_model.device)
 
             #ACTIVE: Pick the most uncertain states
             if self.collection_method == 'active':
