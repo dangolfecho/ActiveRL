@@ -301,6 +301,11 @@ def main(args):
                     #callback=lr_scheduler_step,
                     with_timestamp=False)
         
+        src = f"d3rlpy_logs/Epoch_{epoch}"
+        if os.path.isdir(src):
+            shutil.copytree(src, f"{analysis_dir}/d3rlpy_logs/Epoch_{epoch}",
+                            dirs_exist_ok=True)
+        
         #Save Policy
         setup_directory(f"{logdir}/{experiment_name}/Epoch_{epoch}/")
         policy.save_model(f"{logdir}/{experiment_name}/Epoch_{epoch}/final.pt")
@@ -322,8 +327,8 @@ def main(args):
 
         np.save(f"{analysis_dir}/unc_after_{epoch}.npy",
                 uncertainty_model.get_uncertainty_batched(active_states).astype(np.float32))
-        with open(f"{analysis_dir}/epoch_summary.npy", "a") as f:
-            f.write(f"{epoch}, {len(dataset.episodes)},
+        with open(f"{analysis_dir}/epoch_summary.csv", "a") as f:
+            f.write(f"{epoch}, {len(dataset.episodes)},\
                     {len(c_dataset.episodes)}, {unc_loss}\n")
 
         #Plot Uncertainty
